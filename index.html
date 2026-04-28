@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Representation Feature Finder — Datadog</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f5f4fb;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 44px 48px;
+            max-width: 640px;
+            width: 100%;
+            box-shadow: 0 2px 32px rgba(99, 44, 166, 0.10);
+        }
+
+        @media (max-width: 600px) {
+            .card { padding: 32px 24px; }
+        }
+
+        .eyebrow {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #632CA6;
+            margin-bottom: 32px;
+        }
+
+        /* Question view */
+        .question-text {
+            font-size: 20px;
+            font-weight: 600;
+            color: #111827;
+            line-height: 1.45;
+            margin-bottom: 28px;
+        }
+
+        .answers {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .answer-btn {
+            background: white;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 14px 18px;
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.45;
+            color: #374151;
+            cursor: pointer;
+            transition: border-color 0.12s, background 0.12s, color 0.12s;
+            font-family: inherit;
+        }
+
+        .answer-btn:hover {
+            border-color: #632CA6;
+            background: #faf8ff;
+            color: #632CA6;
+        }
+
+        .nav-row {
+            margin-top: 24px;
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            font-size: 13px;
+            color: #9ca3af;
+            cursor: pointer;
+            font-family: inherit;
+            padding: 0;
+            transition: color 0.12s;
+        }
+
+        .back-btn:hover { color: #632CA6; }
+
+        /* Result view */
+        .result-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #632CA6;
+            background: #f3eeff;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-bottom: 14px;
+        }
+
+        .result-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 24px;
+            line-height: 1.3;
+        }
+
+        .feature-card {
+            border: 1.5px solid #ede8f8;
+            border-radius: 12px;
+            padding: 20px 22px;
+            margin-bottom: 12px;
+            background: #faf8ff;
+        }
+
+        .feature-card-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #111827;
+            margin-bottom: 8px;
+        }
+
+        .feature-card-desc {
+            font-size: 14px;
+            color: #6b7280;
+            line-height: 1.55;
+            margin-bottom: 14px;
+        }
+
+        .doc-link {
+            font-size: 14px;
+            font-weight: 500;
+            color: #632CA6;
+            text-decoration: none;
+        }
+
+        .doc-link:hover { text-decoration: underline; }
+
+        .start-over {
+            margin-top: 28px;
+            background: none;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 13px;
+            color: #9ca3af;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.12s;
+        }
+
+        .start-over:hover {
+            border-color: #632CA6;
+            color: #632CA6;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="eyebrow">Datadog · Service Representation</div>
+
+        <div id="question-view">
+            <div class="question-text" id="question-text"></div>
+            <div class="answers" id="answers"></div>
+            <div class="nav-row">
+                <button class="back-btn" id="back-btn" onclick="goBack()">← Back</button>
+            </div>
+        </div>
+
+        <div id="result-view" style="display:none">
+            <div class="result-badge" id="result-badge"></div>
+            <div class="result-title" id="result-title"></div>
+            <div id="result-features"></div>
+            <button class="start-over" onclick="startOver()">← Start over</button>
+        </div>
+    </div>
+
+    <script>
+        const features = {
+            bsr: {
+                name: "Base Service Remapping",
+                desc: "Rename, merge, or split instrumented services directly from the Datadog UI — no code or configuration changes required.",
+                url: "https://docs.datadoghq.com/tracing/services/service_remapping_rules"
+            },
+            ier: {
+                name: "Inferred Entity Remapping",
+                desc: "Rename, group, or split auto-discovered dependencies — including datastores, queues, and external providers — directly from the Datadog UI.",
+                url: "https://docs.datadoghq.com/tracing/services/inferred_entity_remapping_rules/"
+            },
+            ior: {
+                name: "Integration Override Removal",
+                desc: "Remove integration overrides — Datadog's legacy mechanism for representing dependencies — from the UI to clean up your Software Catalog and service maps.",
+                url: "https://docs.datadoghq.com/tracing/services/integration_override_removal"
+            }
+        };
+
+        const tree = {
+            q1: {
+                q: "What's the main issue you're running into with service representation in Datadog?",
+                a: [
+                    ["Clutter — too many services, noisy catalog or service maps", "q_clutter_source"],
+                    ["Not enough granularity — I need to break services apart", "q_granularity"],
+                    ["Telemetry isn't correlating across products (APM, Logs, Metrics)", "r_bsr"],
+                    ["Other", "q_other"]
+                ]
+            },
+            q_clutter_source: {
+                q: "Where is the clutter coming from?",
+                a: [
+                    ["Services we didn't create", "q_clutter_type"],
+                    ["Services we created that should be grouped together", "r_bsr"],
+                    ["Both", "q_clutter_type_plus_bsr"]
+                ]
+            },
+            q_clutter_type: {
+                q: "What do these unwanted services look like?",
+                a: [
+                    ["Names like 'postgres', 'kafka', or 'service-name-mysql'", "r_ior"],
+                    ["Noisy names for datastores, queues, external APIs, or providers", "r_ier"],
+                    ["Both", "r_ior_ier"]
+                ]
+            },
+            q_clutter_type_plus_bsr: {
+                q: "What do the services you didn't create look like?",
+                a: [
+                    ["Names like 'postgres', 'kafka', or 'service-name-mysql'", "r_ior_bsr"],
+                    ["Noisy names for datastores, queues, external APIs, or providers", "r_ier_bsr"],
+                    ["Both", "r_all"]
+                ]
+            },
+            q_granularity: {
+                q: "Are the services you want to split instrumented with Datadog SDKs, or are they auto-discovered dependencies like datastores, queues, or external providers?",
+                a: [
+                    ["Instrumented services", "r_bsr"],
+                    ["Auto-discovered / datastores / queues / external providers", "r_ier"],
+                    ["Both", "r_bsr_ier"]
+                ]
+            },
+            q_other: {
+                q: "What's the issue with your services?",
+                a: [
+                    ["Service names don't match our internal naming standards", "q_other_type"],
+                    ["Service names are too long or difficult to read", "q_other_type"],
+                    ["I need to rename specific services 1:1 for another reason", "q_other_type"],
+                    ["None of the above", "r_slack"]
+                ]
+            },
+            q_other_type: {
+                q: "Are these instrumented services (set up with Datadog SDKs/tracers), or auto-discovered dependencies like datastores, queues, or external providers?",
+                a: [
+                    ["Instrumented services", "r_bsr"],
+                    ["Auto-discovered / datastores / queues / external providers", "r_ier"],
+                    ["Both", "r_bsr_ier"]
+                ]
+            },
+            r_bsr:     { result: ["bsr"] },
+            r_ier:     { result: ["ier"] },
+            r_ior:     { result: ["ior"] },
+            r_bsr_ier: { result: ["bsr", "ier"] },
+            r_ior_ier: { result: ["ior", "ier"] },
+            r_ior_bsr: { result: ["ior", "bsr"] },
+            r_ier_bsr: { result: ["ier", "bsr"] },
+            r_all:     { result: ["ior", "ier", "bsr"] },
+            r_slack:   { result: ["slack"] }
+        };
+
+        let history = [];
+        let current = "q1";
+
+        function render() {
+            const node = tree[current];
+            if (node.result) { showResult(node.result); return; }
+
+            document.getElementById("result-view").style.display = "none";
+            document.getElementById("question-view").style.display = "block";
+            document.getElementById("question-text").textContent = node.q;
+
+            const answersEl = document.getElementById("answers");
+            answersEl.innerHTML = "";
+            node.a.forEach(([text, next]) => {
+                const btn = document.createElement("button");
+                btn.className = "answer-btn";
+                btn.textContent = text;
+                btn.onclick = () => { history.push(current); current = next; render(); };
+                answersEl.appendChild(btn);
+            });
+
+            document.getElementById("back-btn").style.visibility = history.length ? "visible" : "hidden";
+        }
+
+        function goBack() {
+            if (history.length) { current = history.pop(); render(); }
+        }
+
+        function startOver() {
+            history = []; current = "q1"; render();
+        }
+
+        function showResult(keys) {
+            document.getElementById("question-view").style.display = "none";
+            document.getElementById("result-view").style.display = "block";
+
+            const featuresEl = document.getElementById("result-features");
+            const titleEl = document.getElementById("result-title");
+            const badgeEl = document.getElementById("result-badge");
+            featuresEl.innerHTML = "";
+
+            if (keys.includes("slack")) {
+                badgeEl.textContent = "Get Help";
+                titleEl.textContent = "Not sure? Let's figure it out.";
+                featuresEl.innerHTML = `
+                    <div class="feature-card">
+                        <div class="feature-card-name">#support-service-remapping</div>
+                        <div class="feature-card-desc">Describe what you're seeing and the team will help identify the right solution for your customer.</div>
+                    </div>`;
+                return;
+            }
+
+            badgeEl.textContent = keys.length > 1 ? "Multiple features recommended" : "Recommended";
+            titleEl.textContent = keys.length > 1
+                ? keys.map(k => features[k].name).join(" + ")
+                : features[keys[0]].name;
+
+            keys.forEach(key => {
+                const f = features[key];
+                featuresEl.innerHTML += `
+                    <div class="feature-card">
+                        <div class="feature-card-name">${f.name}</div>
+                        <div class="feature-card-desc">${f.desc}</div>
+                        <a class="doc-link" href="${f.url}" target="_blank">View documentation →</a>
+                    </div>`;
+            });
+        }
+
+        render();
+    </script>
+</body>
+</html>
