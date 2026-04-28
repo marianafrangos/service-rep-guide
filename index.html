@@ -187,7 +187,7 @@
         const features = {
             bsr: {
                 name: "Base Service Remapping",
-                desc: "Rename, merge, or split instrumented services directly from the Datadog UI — no code or configuration changes required.",
+                desc: "Rename, merge, or split instrumented services directly from the Datadog UI — no code or configuration changes required. You can also use infrastructure tags to correlate telemetry across Datadog products under a single service name.",
                 url: "https://docs.datadoghq.com/tracing/services/service_remapping_rules"
             },
             ier: {
@@ -208,7 +208,7 @@
                 a: [
                     ["Clutter — too many services, noisy catalog or service maps", "q_clutter_source"],
                     ["Not enough granularity — I need to break services apart", "q_granularity"],
-                    ["Telemetry isn't correlating across products (APM, Logs, Metrics)", "r_bsr"],
+                    ["Telemetry isn't correlating across products (APM, Logs, Metrics, and more)", "r_bsr"],
                     ["Other", "q_other"]
                 ]
             },
